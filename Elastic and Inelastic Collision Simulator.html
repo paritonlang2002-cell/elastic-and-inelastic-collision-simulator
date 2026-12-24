@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Collision Simulator</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            color-scheme: dark;
+            --background: #080808;
+            --surface: #151515;
+            --surface-light: #202020;
+            --border: #303030;
+            --muted: #aaaaaa;
+            --text: #ffffff;
+            --blue: #65a9ed;
+            --orange: #edb65c;
+        }
+
+        body {
+            min-height: 100vh;
+            padding: 30px 15px;
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--background);
+            color: var(--text);
+        }
+
+        .container {
+            width: min(100%, 960px);
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .header h1 {
+            margin-bottom: 9px;
+            font-size: clamp(25px, 5vw, 35px);
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+
+        .header p {
+            color: var(--muted);
+            font-size: 15px;
+        }
+
+        .card {
+            margin-bottom: 20px;
+            padding: 25px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+        }
+
+        .card h2 {
+            margin-bottom: 20px;
+            font-size: 19px;
+            font-weight: 500;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 19px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        .input-group label {
+            color: #cccccc;
+            font-size: 14px;
+        }
+
+        .input-group input,
+        .input-group select {
+            width: 100%;
+            min-height: 44px;
+            padding: 11px 12px;
+            border: 1px solid #383838;
+            border-radius: 9px;
+            outline: none;
+            background: var(--surface-light);
+            color: var(--text);
+            font: inherit;
+            font-size: 15px;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus {
+            border-color: #888888;
+            background: #252525;
+        }
+
+        .input-group input:disabled {
+            color: #888888;
+            cursor: not-allowed;
+        }
+
+        .input-hint {
+            min-height: 14px;
+            color: #858585;
+            font-size: 12px;
+        }
+
+        .buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 11px;
+            margin-top: 22px;
+        }
+
+        button {
+            flex: 1;
+            min-width: 130px;
+            min-height: 45px;
+            padding: 12px 17px;
+            border: 1px solid #444444;
+            border-radius: 9px;
+            background: #292929;
+            color: var(--text);
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s, transform 0.2s;
+        }
+
+        button:hover {
+            border-color: #666666;
+            background: #3a3a3a;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:focus-visible {
+            outline: 2px solid #aaaaaa;
+            outline-offset: 3px;
+        }
+
+        button.primary {
+            border-color: #eeeeee;
+            background: #eeeeee;
+            color: #111111;
+            font-weight: 600;
+        }
+
+        button.primary:hover {
+            border-color: #cccccc;
+            background: #cccccc;
+        }
+
+        .simulation-area {
+            overflow: hidden;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: #101010;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 220px;
+        }
+
+        .simulation-status {
+            min-height: 19px;
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 15px;
+        }
+
+        .result-box {
+            min-width: 0;
+            padding: 18px;
+            border: 1px solid #333333;
+            border-radius: 11px;
+            background: var(--surface-light);
+        }
+
+        .result-box h3 {
+            margin-bottom: 13px;
+            color: #dddddd;
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 1px solid #353535;
+            font-size: 13px;
+        }
+
+        .result-row:last-child {
+            border-bottom: none;
+        }
+
+        .result-row span:first-child {
+            color: var(--muted);
+        }
+
+        .result-row span:last-child {
+            overflow-wrap: anywhere;
+            color: #ffffff;
+            font-family: "Courier New", monospace;
+            font-weight: bold;
+            text-align: right;
+        }
+
+        .energy-loss,
+        .comparison {
+            margin-top: 15px;
+            padding: 16px;
+            border: 1px solid #333333;
+            border-radius: 10px;
+            background: var(--surface-light);
+        }
+
+        .energy-loss p {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            color: #bbbbbb;
+            font-size: 14px;
+        }
+
+        .energy-loss strong {
+            color: #ffffff;
+            font-family: "Courier New", monospace;
+        }
+
+        .comparison p {
+            color: #cccccc;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .comparison strong {
+            color: #ffffff;
+        }
+
+        .error-message {
+            display: none;
+            margin-top: 15px;
+            padding: 12px 14px;
+            border: 1px solid #754343;
+            border-radius: 9px;
+            background: #291818;
+            color: #ffb3b3;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .error-message.visible {
+            display: block;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 20px 12px;
+            }
+
+            .card {
+                padding: 18px;
+            }
+
+            .controls-grid,
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+
+            canvas {
+                height: 180px;
+            }
+
+            .result-box {
+                padding: 15px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <header class="header">
+            <h1>Collision Simulator</h1>
+            <p>Explore momentum and kinetic energy in one-dimensional collisions</p>
+        </header>
+
+        <section class="card">
+
+            <h2>Collision Parameters</h2>
+
+            <div class="controls-grid">
+
+                <div class="input-group">
+                    <label for="mass1">Cart 1 Mass (kg)</label>
+                    <input type="number" id="mass1" value="2" min="0.1" max="1000" step="0.1">
+                </div>
+
+                <div class="input-group">
+                    <label for="velocity1">Cart 1 Initial Velocity (m/s)</label>
+                    <input type="number" id="velocity1" value="5" min="-100" max="100" step="0.1">
+                </div>
+
+                <div class="input-group">
+                    <label for="mass2">Cart 2 Mass (kg)</label>
+                    <input type="number" id="mass2" value="3" min="0.1" max="1000" step="0.1">
+                </div>
+
+                <div class="input-group">
+                    <label for="velocity2">Cart 2 Initial Velocity (m/s)</label>
+                    <input type="number" id="velocity2" value="0" min="-100" max="100" step="0.1">
+                </div>
+
+                <div class="input-group">
+                    <label for="collisionType">Collision Type</label>
+                    <select id="collisionType">
+                        <option value="elastic">Elastic Collision</option>
+                        <option value="partial">Partially Inelastic Collision</option>
+                        <option value="inelastic">Perfectly Inelastic Collision</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="restitution">Coefficient of Restitution (e)</label>
+                    <input type="number" id="restitution" value="1.00" min="0" max="1" step="0.01" disabled>
+                    <span class="input-hint" id="restitutionHint">1.00 = perfectly elastic</span>
+                </div>
+
+            </div>
+
+            <div class="error-message" id="errorMessage" role="alert"></div>
+
+            <div class="buttons">
+                <button class="primary" id="simulateButton" type="button">Simulate Collision</button>
+                <button id="resetButton" type="button">Reset</button>
+            </div>
+
+        </section>
+
+        <section class="card">
+
+            <h2>Collision Visualization</h2>
+
+            <div class="simulation-area">
+                <canvas id="simulationCanvas" aria-label="Animation of two carts approaching and colliding"></canvas>
+                <div class="simulation-status" id="simulationStatus" aria-live="polite">
+                    Ready to simulate
+                </div>
+            </div>
+
+        </section>
+
+        <section class="card">
+
+            <h2>Physics Results</h2>
+
+            <div class="results-grid">
+
+                <div class="result-box">
+                    <h3>Before Collision</h3>
+
+                    <div class="result-row">
+                        <span>Cart 1 Momentum</span>
+                        <span id="momentum1Before">0.00 kg·m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Cart 2 Momentum</span>
+                        <span id="momentum2Before">0.00 kg·m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Total Momentum</span>
+                        <span id="totalMomentumBefore">0.00 kg·m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Cart 1 Kinetic Energy</span>
+                        <span id="energy1Before">0.00 J</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Cart 2 Kinetic Energy</span>
+                        <span id="energy2Before">0.00 J</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Total Kinetic Energy</span>
+                        <span id="totalEnergyBefore">0.00 J</span>
+                    </div>
+                </div>
+
+                <div class="result-box">
+                    <h3>After Collision</h3>
+
+                    <div class="result-row">
+                        <span>Cart 1 Final Velocity</span>
+                        <span id="velocity1After">0.00 m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Cart 2 Final Velocity</span>
+                        <span id="velocity2After">0.00 m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Cart 1 Momentum</span>
+                        <span id="momentum1After">0.00 kg·m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Cart 2 Momentum</span>
+                        <span id="momentum2After">0.00 kg·m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Total Momentum</span>
+                        <span id="totalMomentumAfter">0.00 kg·m/s</span>
+                    </div>
+
+                    <div class="result-row">
+                        <span>Total Kinetic Energy</span>
+                        <span id="totalEnergyAfter">0.00 J</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="energy-loss">
+                <p>
+                    <span>Kinetic Energy Lost</span>
+                    <strong id="energyLost">0.00 J</strong>
+                </p>
+            </div>
+
+            <div class="comparison">
+                <p id="comparisonText">Enter the parameters and simulate a collision to view the results.</p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+        const mass1Input = document.getElementById("mass1");
+        const mass2Input = document.getElementById("mass2");
+        const velocity1Input = document.getElementById("velocity1");
+        const velocity2Input = document.getElementById("velocity2");
+        const collisionTypeInput = document.getElementById("collisionType");
+        const restitutionInput = document.getElementById("restitution");
+        const restitutionHint = document.getElementById("restitutionHint");
+
+        const simulateButton = document.getElementById("simulateButton");
+        const resetButton = document.getElementById("resetButton");
+
+        const canvas = document.getElementById("simulationCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const statusElement = document.getElementById("simulationStatus");
+        const comparisonText = document.getElementById("comparisonText");
+        const errorMessage = document.getElementById("errorMessage");
+
+        const resultDefaults = {
+            momentum1Before: "0.00 kg·m/s",
+            momentum2Before: "0.00 kg·m/s",
+            totalMomentumBefore: "0.00 kg·m/s",
+            energy1Before: "0.00 J",
+            energy2Before: "0.00 J",
+            totalEnergyBefore: "0.00 J",
+            velocity1After: "0.00 m/s",
+            velocity2After: "0.00 m/s",
+            momentum1After: "0.00 kg·m/s",
+            momentum2After: "0.00 kg·m/s",
+            totalMomentumAfter: "0.00 kg·m/s",
+            totalEnergyAfter: "0.00 J"
+        };
+
+        const resultIds = [
+            "momentum1Before",
+            "momentum2Before",
+            "totalMomentumBefore",
+            "energy1Before",
+            "energy2Before",
+            "totalEnergyBefore",
+            "velocity1After",
+            "velocity2After",
+            "momentum1After",
+            "momentum2After",
+            "totalMomentumAfter",
+            "totalEnergyAfter"
+        ];
+
+        const defaults = {
+            mass1: 2,
+            mass2: 3,
+            velocity1: 5,
+            velocity2: 0,
+            collisionType: "elastic",
+            restitution: 1
+        };
+
+        const cartWidth = 0.4;
+        const cartHeight = 34;
+        const approachDuration = 1800;
+        const departureDuration = 1800;
+
+        let animationId = null;
+        let animationStart = null;
+        let simulationData = null;
+        let animationProgress = 0;
+        let collisionOccurred = false;
+        let canvasWidth = 0;
+        let canvasHeight = 0;
+        let animationLayout = null;
+
+        function formatNumber(value) {
+            const safeValue = Math.abs(value) < 0.0000001 ? 0 : value;
+            return safeValue.toFixed(2);
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add("visible");
+        }
+
+        function clearError() {
+            errorMessage.textContent = "";
+            errorMessage.classList.remove("visible");
+        }
+
+        function updateRestitutionControl() {
+            const type = collisionTypeInput.value;
+
+            if (type === "elastic") {
+                restitutionInput.value = "1.00";
+                restitutionInput.disabled = true;
+                restitutionHint.textContent = "1.00 = perfectly elastic";
+            } else if (type === "inelastic") {
+                restitutionInput.value = "0.00";
+                restitutionInput.disabled = true;
+                restitutionHint.textContent = "0.00 = perfectly inelastic";
+            } else {
+                restitutionInput.disabled = false;
+
+                if (Number(restitutionInput.value) <= 0 || Number(restitutionInput.value) >= 1) {
+                    restitutionInput.value = "0.50";
+                }
+
+                restitutionHint.textContent = "Choose a value greater than 0 and less than 1";
+            }
+        }
+
+        function getParameters() {
+            const rawValues = [
+                mass1Input.value,
+                mass2Input.value,
+                velocity1Input.value,
+                velocity2Input.value
+            ];
+
+            if (rawValues.some(value => value.trim() === "")) {
+                showError("Complete all mass and velocity fields before running the simulation.");
+                return null;
+            }
+
+            const m1 = Number(mass1Input.value);
+            const m2 = Number(mass2Input.value);
+            const v1 = Number(velocity1Input.value);
+            const v2 = Number(velocity2Input.value);
+
+            if (
+                !Number.isFinite(m1) ||
+                !Number.isFinite(m2) ||
+                !Number.isFinite(v1) ||
+                !Number.isFinite(v2) ||
+                m1 < 0.1 ||
+                m2 < 0.1 ||
+                m1 > 1000 ||
+                m2 > 1000 ||
+                Math.abs(v1) > 100 ||
+                Math.abs(v2) > 100
+            ) {
+                showError("Masses must be between 0.1 and 1000 kg. Velocities must be between -100 and 100 m/s.");
+                return null;
+            }
+
+            if (v1 <= v2) {
+                showError("The carts are not approaching each other. Cart 1 must have a greater velocity than Cart 2 for this arrangement.");
+                return null;
+            }
+
+            let restitution;
+
+            if (collisionTypeInput.value === "elastic") {
+                restitution = 1;
+            } else if (collisionTypeInput.value === "inelastic") {
+                restitution = 0;
+            } else {
+                restitution = Number(restitutionInput.value);
+
+                if (
+                    restitutionInput.value.trim() === "" ||
+                    !Number.isFinite(restitution) ||
+                    restitution <= 0 ||
+                    restitution >= 1
+                ) {
+                    showError("For a partially inelastic collision, enter a coefficient of restitution greater than 0 and less than 1.");
+                    return null;
+                }
+            }
+
+            clearError();
+
+            return { m1, m2, v1, v2, restitution };
+        }
+
+        function calculateCollision(data) {
+            const { m1, m2, v1, v2, restitution } = data;
+            const totalMass = m1 + m2;
+            const momentumBefore = m1 * v1 + m2 * v2;
+
+            const energy1Before = 0.5 * m1 * v1 * v1;
+            const energy2Before = 0.5 * m2 * v2 * v2;
+            const energyBefore = energy1Before + energy2Before;
+
+            const relativeVelocity = v1 - v2;
+
+            const finalV1 =
+                (momentumBefore - m2 * restitution * relativeVelocity) / totalMass;
+
+            const finalV2 =
+                (momentumBefore + m1 * restitution * relativeVelocity) / totalMass;
+
+            const momentum1After = m1 * finalV1;
+            const momentum2After = m2 * finalV2;
+            const momentumAfter = momentum1After + momentum2After;
+
+            const energy1After = 0.5 * m1 * finalV1 * finalV1;
+            const energy2After = 0.5 * m2 * finalV2 * finalV2;
+            const energyAfter = energy1After + energy2After;
+
+            const energyLost = Math.max(0, energyBefore - energyAfter);
+
+            return {
+                ...data,
+                finalV1,
+                finalV2,
+                momentumBefore,
+                momentumAfter,
+                energy1Before,
+                energy2Before,
+                energyBefore,
+                energy1After,
+                energy2After,
+                energyAfter,
+                energyLost
+            };
+        }
+
+        function updateResults(data) {
+            document.getElementById("momentum1Before").textContent =
+                formatNumber(data.m1 * data.v1) + " kg·m/s";
+
+            document.getElementById("momentum2Before").textContent =
+                formatNumber(data.m2 * data.v2) + " kg·m/s";
+
+            document.getElementById("totalMomentumBefore").textContent =
+                formatNumber(data.momentumBefore) + " kg·m/s";
+
+            document.getElementById("energy1Before").textContent =
+                formatNumber(data.energy1Before) + " J";
+
+            document.getElementById("energy2Before").textContent =
+                formatNumber(data.energy2Before) + " J";
+
+            document.getElementById("totalEnergyBefore").textContent =
+                formatNumber(data.energyBefore) + " J";
+
+            document.getElementById("velocity1After").textContent =
+                formatNumber(data.finalV1) + " m/s";
+
+            document.getElementById("velocity2After").textContent =
+                formatNumber(data.finalV2) + " m/s";
+
+            document.getElementById("momentum1After").textContent =
+                formatNumber(data.m1 * data.finalV1) + " kg·m/s";
+
+            document.getElementById("momentum2After").textContent =
+                formatNumber(data.m2 * data.finalV2) + " kg·m/s";
+
+            document.getElementById("totalMomentumAfter").textContent =
+                formatNumber(data.momentumAfter) + " kg·m/s";
+
+            document.getElementById("totalEnergyAfter").textContent =
+                formatNumber(data.energyAfter) + " J";
+
+            document.getElementById("energyLost").textContent =
+                formatNumber(data.energyLost) + " J";
+
+            const momentumError = Math.abs(data.momentumBefore - data.momentumAfter);
+            const energyError = Math.abs(data.energyBefore - data.energyAfter);
+
+            if (data.restitution === 1) {
+                comparisonText.innerHTML =
+                    "<strong>Elastic Collision:</strong> Total momentum and kinetic energy are conserved. The carts separate after impact without losing kinetic energy.";
+            } else if (data.restitution === 0) {
+                comparisonText.innerHTML =
+                    "<strong>Perfectly Inelastic Collision:</strong> The carts move together after impact. Total momentum is conserved, while kinetic energy is converted into other forms.";
+            } else {
+                comparisonText.innerHTML =
+                    "<strong>Partially Inelastic Collision:</strong> Total momentum is conserved. The carts separate after impact, but some kinetic energy is converted into other forms. Coefficient of restitution: " +
+                    formatNumber(data.restitution) + ".";
+            }
+
+            if (momentumError > 0.000001 || (data.restitution === 1 && energyError > 0.000001)) {
+                comparisonText.textContent = "A numerical discrepancy occurred during the calculation.";
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = Math.max(1, window.devicePixelRatio || 1);
+
+            canvasWidth = rect.width;
+            canvasHeight = rect.height;
+
+            canvas.width = Math.round(canvasWidth * dpr);
+            canvas.height = Math.round(canvasHeight * dpr);
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            if (simulationData) {
+                createAnimationLayout();
+                renderProgress(animationProgress);
+            } else {
+                drawScene();
+            }
+        }
+
+        function drawCart(x, y, color, label, width) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, cartHeight);
+
+            ctx.fillStyle = "#111111";
+            ctx.font = "bold 12px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, x + width / 2, y + cartHeight / 2);
+
+            ctx.fillStyle = "#888888";
+            ctx.beginPath();
+            ctx.arc(x + 14, y + cartHeight + 5, 6, 0, Math.PI * 2);
+            ctx.arc(x + width - 14, y + cartHeight + 5, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawTrack() {
+            const groundY = canvasHeight * 0.72;
+
+            ctx.strokeStyle = "#555555";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY + 11);
+            ctx.lineTo(canvasWidth, groundY + 11);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#333333";
+            ctx.lineWidth = 1;
+
+            for (let x = 0; x < canvasWidth; x += 28) {
+                ctx.beginPath();
+                ctx.moveTo(x, groundY + 11);
+                ctx.lineTo(x - 9, groundY + 18);
+                ctx.stroke();
+            }
+
+            return groundY;
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            const groundY = drawTrack();
+            const center = canvasWidth / 2;
+
+            drawCart(center - 105, groundY - cartHeight - 5, "#65a9ed", "Cart 1", 66);
+            drawCart(center + 39, groundY - cartHeight - 5, "#edb65c", "Cart 2", 66);
+
+            ctx.fillStyle = "#888888";
+            ctx.font = "12px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("Positive direction →", canvasWidth - 83, 20);
+        }
+
+        function createAnimationLayout() {
+            if (!simulationData || canvasWidth <= 0) {
+                return;
+            }
+
+            const data = simulationData;
+            const initialGap = 1;
+            const collisionTime = initialGap / (data.v1 - data.v2);
+            const postTime = collisionTime;
+
+            const initialX1 = 0;
+            const initialX2 = cartWidth + initialGap;
+
+            const contactX1 = initialX1 + data.v1 * collisionTime;
+            const contactX2 = contactX1 + cartWidth;
+
+            const finalX1 = contactX1 + data.finalV1 * postTime;
+            const finalX2 = data.restitution === 0
+                ? finalX1 + cartWidth
+                : contactX2 + data.finalV2 * postTime;
+
+            const positions = [
+                initialX1,
+                initialX2,
+                contactX1,
+                contactX2,
+                finalX1,
+                finalX2
+            ];
+
+            const minPosition = Math.min(...positions);
+            const maxPosition = Math.max(...positions) + cartWidth;
+            const worldWidth = Math.max(1, maxPosition - minPosition);
+            const horizontalPadding = Math.min(24, canvasWidth * 0.06);
+            const availableWidth = Math.max(1, canvasWidth - horizontalPadding * 2);
+            const scale = availableWidth / worldWidth;
+
+            animationLayout = {
+                collisionTime,
+                postTime,
+                initialX1,
+                initialX2,
+                contactX1,
+                contactX2,
+                minPosition,
+                scale,
+                offset: horizontalPadding - minPosition * scale
+            };
+        }
+
+        function getWorldPositions(progress) {
+            const layout = animationLayout;
+            const data = simulationData;
+            const totalDuration = approachDuration + departureDuration;
+            const elapsed = progress * totalDuration;
+
+            if (elapsed <= approachDuration) {
+                const physicalTime = layout.collisionTime * elapsed / approachDuration;
+
+                return {
+                    x1: layout.initialX1 + data.v1 * physicalTime,
+                    x2: layout.initialX2 + data.v2 * physicalTime,
+                    collided: false
+                };
+            }
+
+            const postProgress = Math.min(
+                1,
+                (elapsed - approachDuration) / departureDuration
+            );
+
+            const physicalTime = layout.postTime * postProgress;
+
+            if (data.restitution === 0) {
+                const sharedPosition =
+                    layout.contactX1 + data.finalV1 * physicalTime;
+
+                return {
+                    x1: sharedPosition,
+                    x2: sharedPosition + cartWidth,
+                    collided: true
+                };
+            }
+
+            return {
+                x1: layout.contactX1 + data.finalV1 * physicalTime,
+                x2: layout.contactX2 + data.finalV2 * physicalTime,
+                collided: true
+            };
+        }
+
+        function drawVelocityArrow(x, y, velocity, color) {
+            if (Math.abs(velocity) < 0.000001) {
+                return;
+            }
+
+            const direction = Math.sign(velocity);
+            const length = Math.min(34, 13 + Math.abs(velocity) * 2);
+            const startX = x + Math.max(18, cartWidth * animationLayout.scale) / 2;
+            const endX = startX + direction * length;
+
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(startX, y);
+            ctx.lineTo(endX, y);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(endX, y);
+            ctx.lineTo(endX - direction * 6, y - 4);
+            ctx.lineTo(endX - direction * 6, y + 4);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function renderProgress(progress) {
+            if (!simulationData || !animationLayout) {
+                drawScene();
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            const groundY = drawTrack();
+            const positions = getWorldPositions(progress);
+            const layout = animationLayout;
+
+            const x1 = positions.x1 * layout.scale + layout.offset;
+            const x2 = positions.x2 * layout.scale + layout.offset;
+            const visualCartWidth = Math.max(18, cartWidth * layout.scale);
+            const cartY = groundY - cartHeight - 5;
+
+            drawCart(x1, cartY, "#65a9ed", "Cart 1", visualCartWidth);
+            drawCart(x2, cartY, "#edb65c", "Cart 2", visualCartWidth);
+
+            const currentV1 = positions.collided ? simulationData.finalV1 : simulationData.v1;
+            const currentV2 = positions.collided ? simulationData.finalV2 : simulationData.v2;
+
+            drawVelocityArrow(x1, cartY - 12, currentV1, "#65a9ed");
+            drawVelocityArrow(x2, cartY - 12, currentV2, "#edb65c");
+
+            if (progress >= 0.49 && progress <= 0.53) {
+                const flashX = (x1 + x2 + visualCartWidth) / 2;
+
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(flashX, cartY + cartHeight / 2, 19, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = "#aaaaaa";
+            ctx.font = "12px Arial";
+            ctx.textAlign = "right";
+            ctx.fillText("Positive direction →", canvasWidth - 8, 19);
+
+            collisionOccurred = positions.collided;
+        }
+
+        function animate(timestamp) {
+            if (animationStart === null) {
+                animationStart = timestamp;
+            }
+
+            const totalDuration = approachDuration + departureDuration;
+            const elapsed = timestamp - animationStart;
+
+            animationProgress = Math.min(1, elapsed / totalDuration);
+
+            renderProgress(animationProgress);
+
+            if (animationProgress < 1) {
+                animationId = requestAnimationFrame(animate);
+            } else {
+                animationId = null;
+                statusElement.textContent = "Collision simulation completed";
+            }
+        }
+
+        function stopAnimation() {
+            if (animationId !== null) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+
+            animationStart = null;
+        }
+
+        function startSimulation() {
+            stopAnimation();
+
+            const parameters = getParameters();
+
+            if (!parameters) {
+                return;
+            }
+
+            simulationData = calculateCollision(parameters);
+            animationProgress = 0;
+            collisionOccurred = false;
+
+            updateResults(simulationData);
+            createAnimationLayout();
+
+            statusElement.textContent = "Carts approaching...";
+            renderProgress(0);
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function resetSimulation() {
+            stopAnimation();
+
+            mass1Input.value = defaults.mass1;
+            mass2Input.value = defaults.mass2;
+            velocity1Input.value = defaults.velocity1;
+            velocity2Input.value = defaults.velocity2;
+            collisionTypeInput.value = defaults.collisionType;
+            restitutionInput.value = defaults.restitution.toFixed(2);
+
+            updateRestitutionControl();
+
+            simulationData = null;
+            animationProgress = 0;
+            collisionOccurred = false;
+            animationLayout = null;
+
+            resultIds.forEach(id => {
+                document.getElementById(id).textContent = resultDefaults[id];
+            });
+
+            document.getElementById("energyLost").textContent = "0.00 J";
+
+            comparisonText.textContent =
+                "Enter the parameters and simulate a collision to view the results.";
+
+            statusElement.textContent = "Ready to simulate";
+
+            clearError();
+            drawScene();
+        }
+
+        collisionTypeInput.addEventListener("change", function () {
+            updateRestitutionControl();
+            clearError();
+        });
+
+        restitutionInput.addEventListener("input", clearError);
+
+        [mass1Input, mass2Input, velocity1Input, velocity2Input].forEach(input => {
+            input.addEventListener("input", clearError);
+        });
+
+        simulateButton.addEventListener("click", startSimulation);
+        resetButton.addEventListener("click", resetSimulation);
+
+        window.addEventListener("resize", resizeCanvas);
+
+        resizeCanvas();
+        resetSimulation();
+    </script>
+
+</body>
+
+</html>
